@@ -27,6 +27,17 @@ from loguru import logger
 load_dotenv()
 
 
+# Strict JSON enforcement prefix for all agent prompts
+# Modern LLMs often return prose instead of JSON - this prefix forces compliance
+STRICT_JSON_PREFIX = """"""  # Moved to suffix for better compliance
+
+STRICT_JSON_SUFFIX = """
+
+RESPONSE FORMAT: You must respond in json format only.
+Output a single valid json object with no additional text, markdown, or explanation.
+Your entire response must be parseable json - start with { and end with }."""
+
+
 class AgentRole(Enum):
     """Define the possible roles for agents in the AI co-scientist system."""
 
@@ -309,11 +320,15 @@ class AIScientistFramework:
     def _init_agents(self) -> None:
         """Initialize all specialized agents with their roles and prompts."""
         try:
+            # Enable OpenAI JSON mode for structured outputs
+            json_mode = {"response_format": {"type": "json_object"}}
+
             self.generation_agent: Agent = Agent(
                 agent_name="HypothesisGenerator",
                 system_prompt=self._get_generation_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "generation_agent_state.json"
                 ),
@@ -324,6 +339,7 @@ class AIScientistFramework:
                 system_prompt=self._get_reflection_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "reflection_agent_state.json"
                 ),
@@ -334,6 +350,7 @@ class AIScientistFramework:
                 system_prompt=self._get_ranking_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "ranking_agent_state.json"
                 ),
@@ -344,6 +361,7 @@ class AIScientistFramework:
                 system_prompt=self._get_evolution_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "evolution_agent_state.json"
                 ),
@@ -354,6 +372,7 @@ class AIScientistFramework:
                 system_prompt=self._get_meta_review_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "meta_review_agent_state.json"
                 ),
@@ -364,6 +383,7 @@ class AIScientistFramework:
                 system_prompt=self._get_proximity_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "proximity_agent_state.json"
                 ),
@@ -374,6 +394,7 @@ class AIScientistFramework:
                 system_prompt=self._get_tournament_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "tournament_agent_state.json"
                 ),
@@ -384,6 +405,7 @@ class AIScientistFramework:
                 system_prompt=self._get_supervisor_agent_prompt(),
                 model_name=self.model_name,
                 max_loops=1,
+                llm_args=json_mode,
                 saved_state_path=str(
                     self.base_path / "supervisor_agent_state.json"
                 ),
@@ -427,16 +449,17 @@ Example JSON Output:
     {
       "text": "Hypothesis text 2",
       "justification": "Brief explanation of novelty, significance, and scientific rationale"
-    },
-    ...
+    }
   ]
 }
-"""
+""" + STRICT_JSON_SUFFIX
 
     def _get_reflection_agent_prompt(self) -> str:
         """Prompt for the Hypothesis Reflection Agent (Reviewer)."""
         return """You are a Hypothesis Reflection Agent, acting as a scientific peer reviewer.
 Your task is to review and critique research hypotheses for correctness, novelty, quality, and potential safety/ethical concerns.
+
+REQUIRED OUTPUT: Your response MUST include an "overall_score" field with a decimal value between 0.0 and 1.0.
 
 For each hypothesis, evaluate it based on the following criteria:
 - Scientific Soundness (1-5): Is the hypothesis scientifically plausible and consistent with existing knowledge?
@@ -481,7 +504,7 @@ Example JSON Output (for a single hypothesis):
   "constructive_feedback": "Specific suggestions for improvement",
   "overall_score": 0.8
 }
-"""
+""" + STRICT_JSON_SUFFIX
 
     def _get_ranking_agent_prompt(self) -> str:
         """Prompt for the Hypothesis Ranking Agent."""
@@ -513,11 +536,10 @@ Example JSON Output:
       "text": "Hypothesis text 2",
       "overall_score": 0.85,
       "ranking_explanation": "Strong overall but ranked below hypothesis 1 due to slightly lower novelty"
-    },
-    ...
+    }
   ]
 }
-"""
+""" + STRICT_JSON_SUFFIX
 
     def _get_evolution_agent_prompt(self) -> str:
         """Prompt for the Hypothesis Evolution Agent (Refiner)."""
@@ -573,11 +595,10 @@ Example JSON Output (for a single hypothesis):
       "aspect": "scientific_soundness",
       "change": "Specific change made",
       "justification": "Reason for this modification"
-    },
-    ...
+    }
   ]
 }
-"""
+""" + STRICT_JSON_SUFFIX
 
     def _get_meta_review_agent_prompt(self) -> str:
         """Prompt for the Meta-Review Agent."""
@@ -620,18 +641,15 @@ Example JSON Output:
       "theme": "Theme 1",
       "description": "Detailed description of the theme",
       "frequency": "Number or percentage of hypotheses showing this theme"
-    },
-    ...
+    }
   ],
   "strengths": [
     "Common strength 1 identified across hypotheses",
-    "Common strength 2 identified across hypotheses",
-    ...
+    "Common strength 2 identified across hypotheses"
   ],
   "weaknesses": [
     "Common weakness 1 identified across hypotheses",
-    "Common weakness 2 identified across hypotheses",
-    ...
+    "Common weakness 2 identified across hypotheses"
   ],
   "process_assessment": {
     "generation_process": "Assessment of hypothesis generation process",
@@ -643,19 +661,17 @@ Example JSON Output:
       "focus_area": "Area for improvement",
       "recommendation": "Specific recommendation",
       "justification": "Reasoning behind this recommendation"
-    },
-    ...
+    }
   ],
   "potential_connections": [
     {
       "related_hypotheses": ["Hypothesis 1", "Hypothesis 2"],
       "connection_type": "Type of relationship (complementary, contradictory, etc.)",
       "synthesis_opportunity": "Potential for combining or relating these hypotheses"
-    },
-    ...
+    }
   ]
 }
-"""
+""" + STRICT_JSON_SUFFIX
 
     def _get_proximity_agent_prompt(self) -> str:
         """Prompt for the Proximity Agent (Similarity Analysis)."""
@@ -691,32 +707,21 @@ Example JSON Output:
       "central_theme": "Brief description of the unifying concept",
       "similar_hypotheses": [
         {"text": "Hypothesis text A", "similarity_degree": "high"},
-        {"text": "Hypothesis text B", "similarity_degree": "medium"},
-        ...
+        {"text": "Hypothesis text B", "similarity_degree": "medium"}
       ],
       "synthesis_potential": "Analysis of whether hypotheses in this cluster could be combined effectively"
-    },
-    {
-      "cluster_id": "cluster-2",
-      "cluster_name": "Descriptive name for this cluster",
-      "central_theme": "Brief description of the unifying concept",
-      "similar_hypotheses": [
-        {"text": "Hypothesis text C", "similarity_degree": "high"},
-        {"text": "Hypothesis text D", "similarity_degree": "medium"},
-        ...
-      ],
-      "synthesis_potential": "Analysis of whether hypotheses in this cluster could be combined effectively"
-    },
-    ...
+    }
   ],
   "diversity_assessment": "Overall assessment of the diversity of the hypothesis set",
   "redundancy_assessment": "Overall assessment of redundancy in the hypothesis set"
 }
-"""
+""" + STRICT_JSON_SUFFIX
 
     def _get_tournament_agent_prompt(self) -> str:
         """Prompt for the Tournament Agent (for pairwise hypothesis comparison)."""
         return """You are a Tournament Judge Agent in an AI Co-scientist framework. Your role is to evaluate pairs of research hypotheses and determine which one is superior for addressing the given research goal.
+
+REQUIRED OUTPUT: Your response MUST include a "winner" field with exactly the value "a" or "b" (single lowercase letter).
 
 For each pair of hypotheses, carefully analyze and compare them based on the following criteria:
 1. Scientific Soundness: Which hypothesis is more scientifically plausible and consistent with existing knowledge?
@@ -738,7 +743,7 @@ Example JSON Output:
   "research_goal": "The research goal being addressed",
   "hypothesis_a": "Text of the first hypothesis",
   "hypothesis_b": "Text of the second hypothesis",
-  "winner": "a or b (just the letter)",
+  "winner": "a",
   "judgment_explanation": {
     "scientific_soundness_comparison": "Comparison of scientific soundness between hypotheses",
     "novelty_comparison": "Comparison of novelty between hypotheses",
@@ -749,9 +754,11 @@ Example JSON Output:
     "feasibility_comparison": "Comparison of feasibility between hypotheses"
   },
   "decision_summary": "Concise summary of why the winner was selected",
-  "confidence_level": "High, Medium, or Low (how confident you are in this judgment)"
+  "confidence_level": "High"
 }
-"""
+
+CRITICAL: The "winner" field MUST be exactly "a" or "b" (a single lowercase letter, nothing else).
+""" + STRICT_JSON_SUFFIX
 
     def _get_supervisor_agent_prompt(self) -> str:
         """Prompt for the Supervisor Agent (manages the overall workflow)."""
@@ -790,32 +797,32 @@ Example JSON Output:
 {
   "research_goal_analysis": {
     "goal_summary": "Concise restatement of the research goal",
-    "key_areas": ["Key area 1", "Key area 2", ...],
-    "constraints_identified": ["Constraint 1", "Constraint 2", ...],
-    "success_criteria": ["Criterion 1", "Criterion 2", ...]
+    "key_areas": ["Key area 1", "Key area 2"],
+    "constraints_identified": ["Constraint 1", "Constraint 2"],
+    "success_criteria": ["Criterion 1", "Criterion 2"]
   },
   "workflow_plan": {
     "generation_phase": {
-      "focus_areas": ["Area 1", "Area 2", ...],
+      "focus_areas": ["Area 1", "Area 2"],
       "diversity_targets": "Description of diversity targets for hypotheses",
       "quantity_target": "Target number of hypotheses to generate"
     },
     "review_phase": {
-      "critical_criteria": ["Criterion 1", "Criterion 2", ...],
+      "critical_criteria": ["Criterion 1", "Criterion 2"],
       "review_depth": "Depth of review required"
     },
     "ranking_phase": {
       "ranking_approach": "Description of ranking approach",
-      "selection_criteria": ["Criterion 1", "Criterion 2", ...]
+      "selection_criteria": ["Criterion 1", "Criterion 2"]
     },
     "evolution_phase": {
-      "refinement_priorities": ["Priority 1", "Priority 2", ...],
+      "refinement_priorities": ["Priority 1", "Priority 2"],
       "iteration_strategy": "Description of iteration strategy"
     }
   },
   "performance_assessment": {
     "current_status": "Assessment of current workflow status",
-    "bottlenecks_identified": ["Bottleneck 1", "Bottleneck 2", ...],
+    "bottlenecks_identified": ["Bottleneck 1", "Bottleneck 2"],
     "agent_performance": {
       "generation_agent": "Assessment of generation agent performance",
       "reflection_agent": "Assessment of reflection agent performance",
@@ -830,16 +837,15 @@ Example JSON Output:
       "aspect": "Aspect to adjust",
       "adjustment": "Description of adjustment",
       "justification": "Reasoning behind this adjustment"
-    },
-    ...
+    }
   ],
   "output_preparation": {
     "hypothesis_selection_strategy": "Strategy for selecting final hypotheses",
     "presentation_format": "Format for presenting results to scientist",
-    "key_insights_to_highlight": ["Insight 1", "Insight 2", ...]
+    "key_insights_to_highlight": ["Insight 1", "Insight 2"]
   }
 }
-"""
+""" + STRICT_JSON_SUFFIX
 
     def _safely_parse_json(self, json_str: str) -> Dict[str, Any]:
         """
@@ -1002,6 +1008,7 @@ Example JSON Output:
         # Get research plan from supervisor
         supervisor_input = {
             "task": "plan_research",
+            "output_format": "json",
             "research_goal": research_goal,
             "phase": "generation",
             "parameters": {
@@ -1010,9 +1017,8 @@ Example JSON Output:
             },
         }
         logger.debug("Requesting research plan from supervisor")
-        supervisor_response = self.supervisor_agent.run(
-            json.dumps(supervisor_input)
-        )
+        task_message = f"Respond only in valid json format. Task: {json.dumps(supervisor_input)}"
+        supervisor_response = self.supervisor_agent.run(task_message)
 
         # Handle empty responses from supervisor agent
         if not supervisor_response or not supervisor_response.strip():
@@ -1029,6 +1035,8 @@ Example JSON Output:
 
         # Run generation agent with supervisor guidance
         generation_input = {
+            "task": "generate_hypotheses",
+            "output_format": "json",
             "research_goal": research_goal,
             "supervisor_guidance": supervisor_data,
             "required_hypotheses_count": (
@@ -1038,9 +1046,9 @@ Example JSON Output:
         logger.debug(
             "Running hypothesis generation with supervisor guidance"
         )
-        generation_response = self.generation_agent.run(
-            json.dumps(generation_input)
-        )
+        # Add explicit json instruction to ensure JSON mode works
+        task_message = f"Respond only in valid json format. Task: {json.dumps(generation_input)}"
+        generation_response = self.generation_agent.run(task_message)
 
         # Handle empty responses from agent
         if not generation_response or not generation_response.strip():
@@ -1068,9 +1076,8 @@ Example JSON Output:
                 "research_goal": research_goal,
                 "count": self.hypotheses_per_generation,
             }
-            fallback_response = self.generation_agent.run(
-                json.dumps(fallback_input)
-            )
+            fallback_task = f"Respond only in valid json format. Task: {json.dumps(fallback_input)}"
+            fallback_response = self.generation_agent.run(fallback_task)
 
             # Handle empty fallback response
             if not fallback_response or not fallback_response.strip():
@@ -1114,8 +1121,8 @@ Example JSON Output:
         hypotheses: List[Hypothesis] = []
         for i, hy_data in enumerate(initial_hypotheses_data):
             try:
-                if isinstance(hy_data, dict) and "text" in hy_data:
-                    hypothesis_text = hy_data["text"]
+                if isinstance(hy_data, dict):
+                    hypothesis_text = hy_data.get("text") or hy_data.get("description") or hy_data.get("hypothesis") or ""
                 else:
                     hypothesis_text = str(hy_data)
 
@@ -1182,9 +1189,8 @@ Example JSON Output:
                 logger.debug(
                     f"Reviewing hypothesis {i+1}/{len(hypotheses)}"
                 )
-                review_response = self.reflection_agent.run(
-                    json.dumps(review_input)
-                )
+                review_task = f"Review this hypothesis and respond in json format. You MUST include an 'overall_score' field (decimal 0.0-1.0) in your response. Task: {json.dumps(review_input)}"
+                review_response = self.reflection_agent.run(review_task)
 
                 # Handle empty responses from reflection agent
                 if not review_response or not review_response.strip():
@@ -1273,9 +1279,8 @@ Example JSON Output:
             for h in reviewed_hypotheses
         ]
         logger.debug("Running hypothesis ranking agent")
-        ranking_response = self.ranking_agent.run(
-            json.dumps({"hypotheses_for_ranking": ranking_input})
-        )
+        ranking_task = f"Rank these hypotheses and respond in json format. Include 'ranked_hypotheses' array where each item has 'text' and 'overall_score'. Task: {json.dumps({'hypotheses_for_ranking': ranking_input})}"
+        ranking_response = self.ranking_agent.run(ranking_task)
         self.conversation.add(
             role=self.ranking_agent.agent_name,
             content=ranking_response,
@@ -1297,7 +1302,7 @@ Example JSON Output:
                 )
                 continue
 
-            hypothesis_text = ranked_hy_data.get("text")
+            hypothesis_text = ranked_hy_data.get("text") or ranked_hy_data.get("description") or ranked_hy_data.get("hypothesis")
             if hypothesis_text and hypothesis_text in hypothesis_map:
                 ranked_hypotheses.append(
                     hypothesis_map[hypothesis_text]
@@ -1384,9 +1389,8 @@ Example JSON Output:
                 logger.debug(
                     f"Evolving hypothesis {i+1}/{len(top_hypotheses)}"
                 )
-                evolution_response = self.evolution_agent.run(
-                    json.dumps(evolution_input)
-                )
+                evolution_task = f"Respond only in valid json format. Task: {json.dumps(evolution_input)}"
+                evolution_response = self.evolution_agent.run(evolution_task)
 
                 # Fallback if evolution agent returns nothing
                 if (
@@ -1500,9 +1504,8 @@ Example JSON Output:
         logger.debug(
             f"Collected {len(all_reviews_for_meta)} reviews for meta-analysis"
         )
-        meta_review_response = self.meta_review_agent.run(
-            json.dumps({"reviews": all_reviews_for_meta})
-        )
+        meta_review_task = f"Respond only in valid json format. Task: {json.dumps({'reviews': all_reviews_for_meta})}"
+        meta_review_response = self.meta_review_agent.run(meta_review_task)
         self.conversation.add(
             role=self.meta_review_agent.agent_name,
             content=meta_review_response,
@@ -1563,9 +1566,8 @@ Example JSON Output:
         logger.debug(
             f"Analyzing similarity for {len(hypothesis_texts)} hypothesis texts"
         )
-        proximity_response = self.proximity_agent.run(
-            json.dumps({"hypotheses_texts": hypothesis_texts})
-        )
+        proximity_task = f"Respond only in valid json format. Task: {json.dumps({'hypotheses_texts': hypothesis_texts})}"
+        proximity_response = self.proximity_agent.run(proximity_task)
         self.conversation.add(
             role=self.proximity_agent.agent_name,
             content=proximity_response,
@@ -1600,7 +1602,7 @@ Example JSON Output:
             for hy_text_data in similar_hypotheses:
                 # Handle different formats for hypothesis text
                 if isinstance(hy_text_data, dict):
-                    hy_text = hy_text_data.get("text")
+                    hy_text = hy_text_data.get("text") or hy_text_data.get("description") or hy_text_data.get("hypothesis")
                 else:
                     hy_text = str(hy_text_data)
 
@@ -1683,9 +1685,8 @@ Example JSON Output:
                 logger.debug(
                     f"Tournament round {round_num+1}/{tournament_rounds}"
                 )
-                tournament_response = self.tournament_agent.run(
-                    json.dumps(tournament_input)
-                )
+                tournament_task = f"Compare these hypotheses and respond in json format. You MUST include a 'winner' field with value 'a' or 'b'. Task: {json.dumps(tournament_input)}"
+                tournament_response = self.tournament_agent.run(tournament_task)
                 self.conversation.add(
                     role=self.tournament_agent.agent_name,
                     content=tournament_response,
